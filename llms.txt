@@ -1,0 +1,107 @@
+# infinite-zoom-fader
+
+> A React component that slowly zooms and cross-fades a set of photos (the Ken Burns effect), for full-screen backgrounds and hero sections. It works with React 18 and 19, renders on the server, respects reduced motion and has no dependencies.
+
+- Demo and playground: https://infinite-zoom-fader.netlify.app/
+- npm: https://www.npmjs.com/package/infinite-zoom-fader
+- Source: https://github.com/adivrskic/infinite-zoom-fader
+- MCP server: https://infinite-zoom-fader.netlify.app/mcp
+
+## Install
+
+Install with `npm i infinite-zoom-fader` (or pnpm, yarn, bun). It needs React 18.2 or later and has no other dependencies.
+
+Import it with `import { InfiniteZoomFader } from "infinite-zoom-fader"`. There is no stylesheet to import.
+
+## Usage
+
+Pass `images` and, optionally, content to show on top. By default the component fills the screen (100svh) and each photo zooms out slowly over 10 seconds, then fades into the next over 1 second.
+
+Use it as a full-screen background, a hero section or a smaller banner: set `height`, or pass `height={null}` and size it with your own CSS.
+
+```tsx
+import { InfiniteZoomFader } from "infinite-zoom-fader";
+
+const images = [
+  { src: "/photos/coast.webp", alt: "" },
+  { src: "/photos/forest.webp", alt: "" },
+  { src: "/photos/city.webp", alt: "", focus: "50% 30%" },
+];
+
+export function Hero() {
+  return (
+    <InfiniteZoomFader images={images} zoom="in" zoomTime={8}>
+      <h1>Your heading</h1>
+    </InfiniteZoomFader>
+  );
+}
+```
+
+## Props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `images` | `FaderImage[] \| { desktop?: FaderImage[]; mobile?: FaderImage[] }` | required | The photos to show, in order. Pass one list for every screen, or separate desktop and mobile lists; if one of the two is missing, the other is used. |
+| `zoom` | `"in" \| "out" \| "none"` | `"out"` | Whether each photo slowly zooms in, zooms out, or stays still and only cross-fades ("none"). |
+| `zoomMax` | `number` | `0.25` | How far above its normal size a photo can be scaled, from 0 to 1. 0.25 means up to 125%. |
+| `zoomScale` | `number` | `0.5` | How much of that range each photo travels while it is on screen, from 0 to 1. 0.5 travels half of it. |
+| `zoomTime` | `number` | `10` | How many seconds each photo is on screen, including its fades, from 1 to 600. |
+| `zoomTimingFunction` | `string` | `"linear"` | The CSS easing for the zoom: linear, ease, ease-in, ease-out, ease-in-out, cubic-bezier(...), steps(...) or linear(...). |
+| `transitionTime` | `number` | `1` | How many seconds one photo takes to cross-fade into the next. It is kept at least 0.5 s shorter than zoomTime. |
+| `children` | `ReactNode` |  | Content to place over the photos, such as a heading and a button. It fills the component and sits above the overlay. |
+| `overlay` | `boolean \| string` | `true when there are children` | A color laid over the photos so text on top stays readable. true uses rgba(0, 0, 0, 0.35), a string sets any CSS color, and false removes it. |
+| `height` | `string \| number \| null` | `"100svh"` | The component's height. A number is read as pixels. Pass null to size it with your own CSS instead. |
+| `breakpoint` | `number` | `768` | The widest viewport, in pixels, that uses the mobile list. |
+| `paused` | `boolean` | `false` | Freezes the zoom and the timer where they are. Use it to build a pause button. |
+| `pauseWhenHidden` | `boolean` | `true` | Pauses while the component is scrolled out of view or the browser tab is in the background, which saves battery. |
+| `reducedMotion` | `"user" \| "always" \| "never"` | `"user"` | With "user", people who have asked their system for less motion see the cross-fades without the zoom. "always" never zooms, and "never" ignores the setting. |
+| `startIndex` | `number` | `0` | Which photo to show first, counting from 0. It is read once, when the slideshow mounts; give the component a new `key` to start again from another photo. |
+| `priority` | `boolean` | `true` | Loads the first photo at high priority, which suits a slideshow at the top of the page. Set it to false for one further down, so its first photo loads lazily. |
+| `onChange` | `(index: number, image: FaderImage) => void` |  | Called each time a new photo starts to appear. |
+| `className, style, ...` | `HTMLAttributes<HTMLDivElement>` |  | Any other attribute is passed to the outer <div>, so you can add a class, an id or an aria-label. |
+
+## Images
+
+Each image is an object with these fields:
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `src` | `string` | required | The image URL. |
+| `alt` | `string` | `""` | Describes the photo for screen readers. Leave it empty when the photos are only decoration. |
+| `srcSet` | `string` |  | Other sizes of the same photo, as in <img srcset>, so phones download a smaller file. |
+| `sizes` | `string` | `"100vw"` | The width the photo is shown at, as in <img sizes>. |
+| `focus` | `string` | `"center"` | The point the zoom moves toward and the crop keeps in view, as a CSS position such as "center" or "30% 60%". |
+
+## Accessibility
+
+People who ask their system for reduced motion see cross-fades without the zoom (`reducedMotion="user"`, the default).
+
+Moving content that starts on its own and lasts more than five seconds should have a way to pause it (WCAG 2.2.2). Add a button that toggles the `paused` prop.
+
+Give each photo an `alt` when it carries meaning. When the photos are only a background, leave `alt` empty so screen readers skip them.
+
+## Server rendering
+
+The component renders on the server (Next.js, Remix, Astro) with the first photo already visible, which helps Largest Contentful Paint. It is marked "use client", so it can be used from a Next.js server component directly.
+
+With separate desktop and mobile lists, the first photo is rendered as a <picture>, so phones download the mobile photo straight from the HTML, before any JavaScript runs.
+
+## Performance
+
+Only the current photo and the one fading out are in the page. The next photo is downloaded and decoded before it starts to fade in, so a slow connection shows a longer pause instead of a half-loaded image.
+
+The zoom and fades run on the compositor with the Web Animations API, and everything pauses while the component is off screen or the tab is hidden.
+
+Give each photo a `srcSet` so phones download a smaller file, and compress them (WebP or AVIF around 200 to 400 KB for a full-screen photo).
+
+## For AI assistants
+
+infinite-zoom-fader includes a Model Context Protocol (MCP) server, so assistants such as Claude, ChatGPT, Cursor and VS Code can read these docs and write correct code with the component.
+
+Remote, nothing to install: `https://infinite-zoom-fader.netlify.app/mcp` (Streamable HTTP, no sign-in).
+
+Local, over stdio: `npx -y infinite-zoom-fader`.
+
+For Claude Code: `claude mcp add --transport http infinite-zoom-fader https://infinite-zoom-fader.netlify.app/mcp`.
+
+Its tools only read documentation and write code. They change nothing, cost nothing and send nothing anywhere.
